@@ -44,7 +44,7 @@ static float angleDifference(float angle1, float angle2)
 }
 
 static void calibrateGyroscope() {
-    const int calibrationSamples = 200;
+    const int calibrationSamples = 100;
     float gyroTotal = 0.0f;
 
     for (int i = 0; i < calibrationSamples; i++) {
@@ -53,7 +53,7 @@ static void calibrateGyroscope() {
 
         gyroTotal += gyro.gyro.z;
 
-        delay(5);
+        delay(2);
     }
 
     gyroBiasZ = gyroTotal / calibrationSamples;
@@ -71,10 +71,12 @@ void motion_init() {
         return;
     }
 
+    Wire.setClock(400000);
+
     mpu.setGyroRange(MPU6050_RANGE_500_DEG);
     mpu.setFilterBandwidth(MPU6050_BAND_21_HZ);
 
-    delay(100);
+    delay(50);  // let the new filter setting settle
 
     calibrateGyroscope();
 
@@ -158,4 +160,12 @@ bool motion_target_found(float ghostAngleDeg) {
 
 void motion_end_scan() {
     scanActive = false;
+}
+
+float motion_rotation_from_start() {
+    if (!sensorReady || !scanActive) {
+        return 0.0f;
+    }
+
+    return angleDifference(playerRotationDeg, 0.0f);
 }

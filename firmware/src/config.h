@@ -15,13 +15,13 @@ enum GameState {
 };
 
 // Response timer.
-constexpr unsigned long START_RESPONSE_MS = 10000;
-constexpr unsigned long MIN_RESPONSE_MS = 5500;
-constexpr unsigned long RESPONSE_STEP_MS = 500;
+constexpr unsigned long START_RESPONSE_MS = 5000;
+constexpr unsigned long MIN_RESPONSE_MS = 2500;
+constexpr unsigned long RESPONSE_STEP_MS = 250;
 
 // Game progression.
 constexpr int COMMANDS_PER_SPEEDUP = 10;
-constexpr int MAX_COMMANDS = 100;
+constexpr int MAX_COMMANDS = 5;
 
 // Input and motion.
 constexpr unsigned long DEBOUNCE_MS = 50;

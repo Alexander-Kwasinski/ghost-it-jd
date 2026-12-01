@@ -73,24 +73,6 @@ static void drawRadarBase() {
     oled.drawDisc(RADAR_X, RADAR_Y, 1);
 }
 
-
-// Draw sparse pixels behind the main sweep to imitate a fading trail.
-static void drawSweepTrail(float angleDeg) {
-    for (int trail = 1; trail <= 4; trail++) {
-
-        float angle =
-            (angleDeg - trail * 7.0f) * PI / 180.0f;
-
-        for (int r = 5; r < RADAR_RADIUS; r += 3 + trail) {
-
-            int x = RADAR_X + (int)(sinf(angle) * r);
-            int y = RADAR_Y - (int)(cosf(angle) * r);
-
-            oled.drawPixel(x, y);
-        }
-    }
-}
-
 // draw a dotted ring around the ghost.
 // pixels outside the radar circle are ignored.
 static void drawPingRing(int x, int y, int radius) {
@@ -197,8 +179,6 @@ void display_update_radar(int score, int lives, bool showGhost, float ghostDirec
 
     // Draw the radar background.
     drawRadarBase();
-    drawSweepTrail(sweepAngle);
-
 
     // Draw the main rotating sweep.
     // Zero degrees points toward the top.
