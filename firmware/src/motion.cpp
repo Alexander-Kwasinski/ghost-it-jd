@@ -133,6 +133,8 @@ void motion_update() {
     }
 }
 
+// Where the ghost is relative to where the player is facing, in -180..180.
+// Negative = ghost is to the LEFT (turn left), positive = to the RIGHT.
 float motion_scan_direction(float ghostAngleDeg)
 {
     float difference = ghostAngleDeg - playerRotationDeg;
@@ -145,7 +147,7 @@ float motion_scan_direction(float ghostAngleDeg)
         difference += 360.0f;
     }
 
-    return difference;
+    return difference * SCAN_TURN_SIGN;
 }
 
 bool motion_target_found(float ghostAngleDeg) {
@@ -155,7 +157,7 @@ bool motion_target_found(float ghostAngleDeg) {
 
     float difference = angleDifference(playerRotationDeg, ghostAngleDeg);
 
-    return difference <= 15.0f;
+    return difference <= SCAN_HIT_DEG;
 }
 
 void motion_end_scan() {

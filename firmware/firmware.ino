@@ -82,7 +82,7 @@ static void nextCommand() {
     audio_set_speed_level(game_speed_level());
 
     // Play the command. The audio module pauses the theme automatically.
-    // audio_play_command(activeCommand);
+    audio_play_command(activeCommand);
 
     phase = PlayPhase::WAITING_FOR_COMMAND_AUDIO;
 }
@@ -141,11 +141,11 @@ static void finishGame(bool won) {
 
     if (won) {
         display_show_you_win(game_score());
-        // audio_play_win();
+        audio_play_win();
     }
     else {
         display_show_game_over(game_score());
-        // audio_play_lose();
+        audio_play_lose();
     }
 }
 
@@ -169,7 +169,7 @@ static void startRound() {
     state = PLAYING;
 
     // Start the background theme
-    // audio_start_theme();
+    audio_start_theme();
 
     nextCommand();
 }
@@ -205,8 +205,8 @@ void setup() {
     spi_bus_init();
 
     display_init();
-    display_show_title();
-
+    display_show_error("GHOST-IT!", "LOADING...");
+    
     audio_player_init();
 
     inputs_init();
@@ -239,6 +239,8 @@ void setup() {
     Serial.println("Game initialized successfully.");
     Serial.println("Input GPIO monitoring started.");
     Serial.println();
+
+    display_show_title();
 }
 
 
@@ -328,7 +330,7 @@ void loop() {
             // Wait for the command audio to finish before starting the timer
             if (phase == PlayPhase::WAITING_FOR_COMMAND_AUDIO) {
 
-                if (true) {
+                if (audio_command_finished()) {
                     inputs_clear_events();
 
                     commandStartedMs = millis();
