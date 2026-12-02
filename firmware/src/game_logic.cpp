@@ -61,12 +61,18 @@ Command game_pick_command() {
     );
 }
 
+// Pick a ghost position to the left or right of the player.
+// It may start outside the half-circle; the radar pins it to that side
+// until the player turns toward it. Returned in 0..360.
 float game_pick_ghost_angle_deg() {
-    float angle;
+    long minHundredths = (long)(GHOST_SPAWN_MIN_DEG * 100.0f);
+    long maxHundredths = (long)(GHOST_SPAWN_MAX_DEG * 100.0f);
 
-    do {
-        angle = random(0, 36000) / 100.0f;
-    } while (angle <= 20.0f || angle >= 340.0f);
+    float offset = random(minHundredths, maxHundredths + 1) / 100.0f;
 
-    return angle;
+    if (random(0, 2) == 0) {
+        return offset;            // one side
+    }
+
+    return 360.0f - offset;       // the other side
 }

@@ -24,10 +24,10 @@ constexpr uint8_t I2C_SDA = 21;
 constexpr uint8_t I2C_SCL = 22;
 
 // ---------- Audio output ----------
-constexpr uint8_t AUDIO_DAC = 25;  // Classic ESP32 DAC1
+constexpr uint8_t AUDIO_DAC = 25;  // ESP32 DAC1
 // GPIO25 -> PAM8403 analog input
 
-// ---------- Inputs (switch/button wired to GND) ----------
+// ---------- Inputs ----------
 constexpr uint8_t TRAP_SWITCH  = 34;
 constexpr uint8_t PURGE_BUTTON = 35;
 constexpr uint8_t START_BUTTON = 16;

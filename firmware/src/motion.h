@@ -21,3 +21,6 @@ bool motion_target_found(float ghostAngleDeg);
 
 // stops scanning after ending the "scan it" state
 void motion_end_scan();
+
+// how far the player has turned (0-180 deg) since motion_begin_scan()
+float motion_rotation_from_start();

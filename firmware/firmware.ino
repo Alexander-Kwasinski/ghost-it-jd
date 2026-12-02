@@ -1,4 +1,3 @@
-
 #include <Arduino.h>
 #include <SPI.h>
 
@@ -9,6 +8,7 @@
 #include "src/motion.h"
 #include "src/audio_player.h"
 #include "src/display.h"
+#include "src/spi_bus.h"
 
 enum class PlayPhase : uint8_t {
     WAITING_FOR_COMMAND_AUDIO,
@@ -30,12 +30,41 @@ static unsigned long commandStartedMs = 0;
 static unsigned long resultStartedMs = 0;
 static const unsigned long RESULT_PAUSE_MS = 450;
 
+// START button LED blinking (title screen and game over)
+static const unsigned long START_LED_BLINK_MS = 500;
+static unsigned long startLedLastToggleMs = 0;
+static bool startLedOn = false;
+
+// Turning further than this during TRAP IT or PURGE IT costs a life
+static const float MAX_ACTION_ROTATION_DEG = 45.0f;
+
 // Function declarations
 static void nextCommand();
 static void correctAnswer();
 static void loseLife();
 static void finishGame(bool won);
 static void startRound();
+
+// Begin blinking the START LED, starting in the ON state
+static void startLedBlinkBegin() {
+    startLedOn = true;
+    startLedLastToggleMs = millis();
+    digitalWrite(LED_START_BUTTON, HIGH);
+}
+
+// Call every loop while waiting for START. Toggles on a fixed timer.
+static void startLedBlinkUpdate() {
+    if (millis() - startLedLastToggleMs >= START_LED_BLINK_MS) {
+        startLedLastToggleMs = millis();
+        startLedOn = !startLedOn;
+        digitalWrite(LED_START_BUTTON, startLedOn ? HIGH : LOW);
+    }
+}
+
+static void startLedOff() {
+    startLedOn = false;
+    digitalWrite(LED_START_BUTTON, LOW);
+}
 
 
 // Select the next command
@@ -60,9 +89,8 @@ static void nextCommand() {
 
 
 static void correctAnswer() {
-    if (activeCommand == SCAN) {
-        motion_end_scan();
-    }
+
+    motion_end_scan();
 
     game_record_correct();
 
@@ -84,27 +112,17 @@ static void correctAnswer() {
 
 // Incorrect response or timeout
 static void loseLife() {
-    if (activeCommand == SCAN) {
-        motion_end_scan();
-    }
+    motion_end_scan();
 
     if (livesRemaining > 0) {
         livesRemaining--;
     }
-
-    // Incorrect command still counts as completed
-    bool won = game_complete_command();
 
     digitalWrite(LED_GREEN, LOW);
     digitalWrite(LED_RED, HIGH);
 
     if (livesRemaining == 0) {
         finishGame(false);
-        return;
-    }
-
-    if (won) {
-        finishGame(true);
         return;
     }
 
@@ -118,6 +136,8 @@ static void finishGame(bool won) {
     motion_end_scan();
 
     state = GAME_OVER;
+
+    startLedBlinkBegin();
 
     if (won) {
         display_show_you_win(game_score());
@@ -139,6 +159,8 @@ static void startRound() {
     game_reset();
     livesRemaining = 3;
 
+    startLedOff();
+
     digitalWrite(LED_GREEN, LOW);
     digitalWrite(LED_RED, LOW);
 
@@ -156,7 +178,6 @@ static void startRound() {
 void setup() {
     // Initialize Serial debugging
     Serial.begin(115200);
-    delay(500);
 
     Serial.println();
     Serial.println("================================");
@@ -172,7 +193,7 @@ void setup() {
 
     digitalWrite(LED_GREEN, LOW);
     digitalWrite(LED_RED, LOW);
-    digitalWrite(LED_START_BUTTON, HIGH);
+    digitalWrite(LED_START_BUTTON, LOW);
     digitalWrite(LED_PURGE_BUTTON, LOW);
 
     // Deselect both SPI devices before initializing the bus
@@ -181,10 +202,12 @@ void setup() {
     pinMode(SD_CS, OUTPUT);
     digitalWrite(SD_CS, HIGH);
     SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI, SD_CS);
-
-    audio_player_init();
+    spi_bus_init();
 
     display_init();
+    display_show_error("GHOST-IT!", "LOADING...");
+    
+    audio_player_init();
 
     inputs_init();
     motion_init();
@@ -211,11 +234,13 @@ void setup() {
 
     state = IDLE;
 
-    display_show_title();
+    startLedBlinkBegin();
 
     Serial.println("Game initialized successfully.");
     Serial.println("Input GPIO monitoring started.");
     Serial.println();
+
+    display_show_title();
 }
 
 
@@ -235,11 +260,6 @@ void loop() {
     start_button_update();
     purge_switch_update();
     trap_switch_update();
-
-
-    // ==========================================
-    // INPUT GPIO DEBUGGING
-    // ==========================================
 
     static unsigned long lastInputPrint = 0;
 
@@ -294,11 +314,11 @@ void loop() {
     switch (state) {
 
         case IDLE:
+            startLedBlinkUpdate();
 
             if (startPressed) {
                 Serial.println("START EVENT ACCEPTED - STARTING GAME");
 
-                digitalWrite(LED_START_BUTTON, LOW);
                 startRound();
             }
 
@@ -320,6 +340,8 @@ void loop() {
                         activeGhostAngle = game_pick_ghost_angle_deg();
                         motion_begin_scan();
                     }
+
+                    motion_begin_scan();
                 }
 
                 break;
@@ -376,6 +398,13 @@ void loop() {
                     digitalWrite(LED_PURGE_BUTTON, HIGH);
                 }
 
+                if (motion_rotation_from_start() > MAX_ACTION_ROTATION_DEG) {
+                    Serial.println("TURNED TOO FAR DURING TRAP/PURGE");
+                    digitalWrite(LED_PURGE_BUTTON, LOW);
+                    loseLife();
+                    break;
+                }
+
                 bool purgeChanged = purge_switch_toggle();
                 bool trapChanged = trap_switch_toggle();
 
@@ -392,12 +421,12 @@ void loop() {
 
                 if (correct) {
                     Serial.println("CORRECT INPUT");
-
+                    digitalWrite(LED_PURGE_BUTTON, LOW);
                     correctAnswer();
                 }
                 else {
                     Serial.println("INCORRECT INPUT");
-
+                    digitalWrite(LED_PURGE_BUTTON, LOW);
                     loseLife();
                 }
             }
@@ -406,6 +435,8 @@ void loop() {
 
 
         case GAME_OVER:
+
+            startLedBlinkUpdate();
 
             if (startPressed) {
                 Serial.println("RESTART EVENT DETECTED");
